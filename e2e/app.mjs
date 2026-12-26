@@ -1,0 +1,22 @@
+// Kurulu uygulamayı CDP üzerinden dener: node e2e/app.mjs <çıktı klasörü> [port] [yerleştirilecek dosya…]
+// Önce uygulama STIPPLA_WINDOW ve WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port=9335 ile açılır.
+import { chromium } from 'playwright-core'; import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'; import { basename, join } from 'node:path';
+const [out, port = '9335', ...files] = process.argv.slice(2); mkdirSync(out, { recursive: true });
+const b = await chromium.connectOverCDP(`http://127.0.0.1:${port}`), p = b.contexts()[0].pages()[0]; p.setDefaultTimeout(20000);
+let errs = 0; const T0 = Date.now(), log = [];
+const say = (...a) => { const l = [((Date.now() - T0) / 1000).toFixed(1), ...a].join(' '); console.log(l); log.push(l); };
+const check = (n, ok, x = '') => { if (!ok) errs++; say(ok ? 'ok' : 'HATA', n, x); };
+p.on('pageerror', e => { errs++; say('ERR', e.stack); }); p.on('console', m => m.type() === 'error' && (errs++, say('error', m.text().slice(0, 400))));
+const shot = async n => { await p.waitForTimeout(500); await p.screenshot({ path: join(out, n + '.png') }); say(n); };
+say(await p.evaluate(() => `${document.documentElement.dataset.theme} ${document.documentElement.lang} ${innerWidth}x${innerHeight} @${devicePixelRatio}`)); await shot('1-home');
+const F = await p.evaluate(async () => { const inv = window.__TAURI_INTERNALS__.invoke, t = performance.now(), l = await inv('system_fonts'), ms = Math.round(performance.now() - t); let refused = false; try { await inv('read_font', { path: 'C:\\Windows\\win.ini' }); } catch { refused = true; } return { ms, n: l.length, fam: new Set(l.map(f => f.family)).size, no: l.filter(f => !f.embed).length, varn: l.filter(f => f.coords).length, arial: l.filter(f => f.family === 'Arial').map(f => f.style), refused, pick: ['Arial', 'Bahnschrift', 'Cambria', 'Segoe UI Variable', 'Calibri'].map(n => l.find(f => f.family.startsWith(n))).filter(Boolean).map(f => [f.family, f.style]) }; });
+check('yazı tipi listesi', F.n > 50 && F.arial.length > 1, JSON.stringify(F)); check('klasör dışı dosya okunmuyor', F.refused);
+const begin = k => p.evaluate(async k => { await stp.s.markSaved(stp.s.doc); await stp.start(k); }, k); await begin('board'); await shot('2-board');
+await begin('a4'); await p.waitForTimeout(400);
+await p.evaluate(async pick => { let y = 0; for (const [f, s] of pick) { const id = stp.E.addText(0, { x: 60, y: y += 60, w: 460, h: 50 }), w = stp.where(stp.s.doc, id); stp.E.startText(w.it.c.story, 0); stp.E.type('Çığ düştü, İstanbul ßäöü: ' + f); stp.E.selectAll(); stp.E.format({ font: f, style: s, size: 20, lead: 0 }); stp.E.endText(); } }, F.pick); await p.waitForTimeout(1500); await shot('3-fonts');
+const pdf = async n => { const t = Date.now(), d = await p.evaluate(async () => { const d = await stp.pdfNow({ marks: true, bleed: true }); let s = ''; for (let i = 0; i < d.length; i += 32768) s += String.fromCharCode(...d.subarray(i, i + 32768)); return btoa(s); }); writeFileSync(join(out, n + '.pdf'), Buffer.from(d, 'base64')); check('PDF ' + n, d.length > 1000, `${Date.now() - t} ms`); };
+await pdf('fonts');
+const rt = await p.evaluate(async () => { const near = d => JSON.stringify(d, (k, v) => typeof v === 'number' ? +v.toFixed(3) : v), a = near(stp.s.doc), z = await stp.pack(stp.s.doc, stp.s.bytes); return [z.length, near(stp.unpack(z).doc) === a]; }).catch(e => [0, false, e.message]); check('kaydet-aç', rt[1], rt.join(' '));
+const stage = p.locator('.stage'); for (const f of files) { const c = await p.evaluateHandle(({ n, d }) => { const t = new DataTransfer(); t.items.add(new File([Uint8Array.from(atob(d), c => c.charCodeAt(0))], n)); return t; }, { n: basename(f), d: readFileSync(f).toString('base64') }); const r = await stage.boundingBox(), n0 = await p.evaluate(() => Object.keys(stp.s.doc.assets).length), at = { dataTransfer: c, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }; await stage.dispatchEvent('dragover', at); await stage.dispatchEvent('drop', at); await p.waitForFunction(n => Object.keys(stp.s.doc.assets).length > n, n0, { timeout: 30000 }).then(() => check('yerleşti', true, basename(f)), () => check('yerleşti', false, basename(f))); }
+if (files.length) { await shot('4-placed'); await pdf('placed'); }
+await begin('report'); await shot('5-report'); say('hata', errs); writeFileSync(join(out, 'log.txt'), log.join('\n')); await b.close(); process.exitCode = errs ? 1 : 0;

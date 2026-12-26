@@ -1,0 +1,23 @@
+{
+  "apps": [
+    {
+      "id": "spread",
+      "name": "Spread",
+      "tile": "sp",
+      "tagline": {
+        "en": "Page layout for boards, reports and brochures",
+        "tr": "Pafta, rapor ve broşür için sayfa düzeni",
+        "de": "Seitenlayout für Poster, Berichte und Broschüren"
+      },
+      "license": "GPL-3.0",
+      "install": {
+        "type": "nsis",
+        "builds": "Spread-builds",
+        "pattern": "^Stippla Spread_(\\d+(?:\\.\\d+)+)_x64-setup(?:-(\\d+))?\\.exe$",
+        "product": "Stippla Spread",
+        "target": "Apps/Spread"
+      }
+    }
+  ],
+  "addons": []
+}
